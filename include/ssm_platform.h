@@ -5,6 +5,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* compiler gnostic stuff */
+#define ssm_likely(x) __builtin_expect(!!(x), 1)
+#define ssm_unlikely(x) __builtin_expect(!!(x), 0)
+
+#define ssm_unreachable() (__builtin_unreachable())
+
+/* #define likely(x) (x) if you use a different compiler */
+
 /* integer types, change if you dont use cstdint */
 typedef uint64_t ssm_u64;
 typedef uint32_t ssm_u32;
@@ -17,8 +25,12 @@ typedef int16_t ssm_i16;
 typedef int8_t ssm_i8;
 
 /* atomics */
-
 #define SSM_ATOMIC_RELAXED memory_order_relaxed
+#define SSM_ATOMIC_RELEASE memory_order_release
+#define SSM_ATOMIC_ACQUIRE memory_order_acquire
+#define SSM_ATOMIC_SEQ_CST memory_order_seq_cst
+#define SSM_ATOMIC_ACQ_REL memory_order_acq_rel
+
 #define SSM_ATOMIC_LOAD(obj, order) atomic_load_explicit(obj, order)
 #define SSM_ATOMIC_CAS(obj, old, desired, order1, order2)                      \
   atomic_compare_exchange_weak_explicit(obj, old, desired, order1, order2)
