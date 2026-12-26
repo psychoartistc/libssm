@@ -15,8 +15,8 @@ struct ssm_freelist_node {
   struct ssm_freelist_node *next;
 };
 
-bool ssm_freelist_push(_Atomic ssm_u64 *head, void *memory);
-void *ssm_freelist_pop(_Atomic ssm_u64 *head);
+bool ssm_freelist_push(SSM_ATOMIC(ssm_u64) * head, void *memory);
+void *ssm_freelist_pop(SSM_ATOMIC(ssm_u64) * head);
 
 static inline ssm_u64 ssm_freelist_pack_ptr(struct ssm_freelist_node *node,
                                             ssm_u16 tag) {
