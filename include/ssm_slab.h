@@ -9,11 +9,14 @@
 #define SSM_SLAB_FULL 2
 
 struct ssm_slab_metadata {
-  ssm_u64 cache_id;
+  struct ssm_cache *cache;
 
   SSM_DOUBLY_LINKS(empty, ssm_slab_metadata);
   SSM_DOUBLY_LINKS(partial, ssm_slab_metadata);
   SSM_DOUBLY_LINKS(full, ssm_slab_metadata);
+
+  SSM_ATOMIC(ssm_u64) * free_objs;
+
   /* 0=   empty */
   /* 1>=   partial */
   ssm_u64 obj_refcount;
@@ -21,5 +24,8 @@ struct ssm_slab_metadata {
   // SSM_SLAB_***
   ssm_u8 state;
 };
+
+struct ssm_object *ssm_slab_allocate_objs(struct ssm_slab_metadata *slab,
+                                          ssm_u64 n);
 
 #endif
