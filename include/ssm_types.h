@@ -1,0 +1,7 @@
+#ifndef SSM_TYPES_H_
+#define SSM_TYPES_H_
+
+#define SSM_EINVAL 1
+#define SSM_ENOMEM 2
+
+#endif
