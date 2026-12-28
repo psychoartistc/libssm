@@ -20,8 +20,6 @@ struct ssm_cache {
   ssm_u64 partial_count;
   ssm_u64 full_count;
 
-  ssm_u64 id;
-
   ssm_u64 object_size;
   ssm_u64 slab_size;
 

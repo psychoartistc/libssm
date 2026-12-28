@@ -7,7 +7,10 @@
 #define SSM_OBJECT_IN_USE 1
 #define SSM_OBJECT_FREE 0
 
+#define SSM_OBJECT_MAGIC 0xDEADC0DE
+
 struct ssm_object {
+  ssm_u64 magic;
   ssm_u64 size;
 
   struct ssm_slab_metadata *slab;

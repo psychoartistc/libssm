@@ -25,7 +25,6 @@ struct ssm_slab_metadata {
   ssm_u8 state;
 };
 
-struct ssm_object *ssm_slab_allocate_objs(struct ssm_slab_metadata *slab,
-                                          ssm_u64 n);
+struct ssm_object *ssm_slab_allocate_obj(struct ssm_slab_metadata *slab);
 
 #endif
