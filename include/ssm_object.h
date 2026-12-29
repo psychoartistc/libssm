@@ -17,8 +17,6 @@ struct ssm_object {
   ssm_u8 state;
 };
 
-int ssm_object_from_mem(void *ptr, struct ssm_object **obj);
-
 static inline ssm_u64 ssm_cache_slab_fits(struct ssm_cache *cache) {
   return ssm_div_floor64(cache->slab_size,
                          cache->object_size + sizeof(struct ssm_object));
