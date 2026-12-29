@@ -2,6 +2,7 @@
 #include <ssm_freelist.h>
 #include <ssm_object.h>
 #include <ssm_types.h>
+#include <stdio.h>
 
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate) {
@@ -55,35 +56,48 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   if (!obj)
     return -SSM_EINVAL;
 
-  *out = (obj + sizeof(struct ssm_object));
+  *out = (void *)((ssm_u64)obj + sizeof(struct ssm_object));
   return 0;
 }
 
 int ssm_cache_deallocate(void *ptr) {
-  if (ssm_unlikely((ssm_u64)ptr < sizeof(struct ssm_object)))
+  if (ssm_unlikely((ssm_u64)ptr < sizeof(struct ssm_object))) {
+    printf("overflow\n");
     return -SSM_EINVAL;
+  }
 
   struct ssm_object *mdata =
       (struct ssm_object *)((ssm_u64)ptr - sizeof(struct ssm_object));
 
-  if (ssm_unlikely(!ptr || !mdata))
+  if (ssm_unlikely(!ptr || !mdata)) {
+    printf("!ptr || !mdata\n");
     return -SSM_EINVAL;
-  if (mdata->magic != SSM_OBJECT_MAGIC)
+  }
+  if (mdata->magic != SSM_OBJECT_MAGIC) {
+    printf("bad magic\n");
     return -SSM_EINVAL;
+  }
+
   if (mdata->state == SSM_OBJECT_FREE)
     return -SSM_DOUBLE_FREE;
 
   mdata->state = SSM_OBJECT_FREE;
 
-  if (ssm_unlikely(!mdata->slab))
+  if (ssm_unlikely(!mdata->slab)) {
+    printf("bad slab\n");
     return -SSM_EINVAL;
+  }
 
   struct ssm_slab_metadata *slab = mdata->slab;
-  if (slab->magic != SSM_SLAB_MAGIC)
+  if (slab->magic != SSM_SLAB_MAGIC) {
+    printf("bad slab magic\n");
     return -SSM_EINVAL;
+  }
 
-  ssm_freelist_push(slab->free_objs, mdata);
+  ssm_freelist_push(&slab->free_objs, mdata);
   slab->obj_refcount--;
+
+  /* we were full and now we are... empty?? */
 
   return 0;
 }
@@ -96,10 +110,12 @@ struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
   if (!slab)
     goto fail;
 
+  slab->magic = SSM_SLAB_MAGIC;
   slab->cache = cache;
   slab->obj_refcount = 0;
   slab->empty_next = 0;
   slab->state = SSM_SLAB_EMPTY;
+  SSM_ATOMIC_INIT(&slab->free_objs, 0);
 
   SSM_DOUBLY_LINKS_INIT(slab, full);
   SSM_DOUBLY_LINKS_INIT(slab, empty);
@@ -116,7 +132,10 @@ struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
   for (ssm_u64 i = 0; i < ssm_cache_slab_fits(cache); i++) {
     struct ssm_object *ptr = slab_mem + (i * slot_size);
 
-    ssm_freelist_push(slab->free_objs, ptr);
+    ptr->magic = SSM_OBJECT_MAGIC;
+    ptr->slab = slab;
+    ptr->state = SSM_OBJECT_FREE;
+    ssm_freelist_push(&slab->free_objs, ptr);
   }
 
   return slab;

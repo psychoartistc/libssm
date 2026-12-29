@@ -17,7 +17,7 @@ struct ssm_slab_metadata {
   SSM_DOUBLY_LINKS(partial, ssm_slab_metadata);
   SSM_DOUBLY_LINKS(full, ssm_slab_metadata);
 
-  SSM_ATOMIC(ssm_u64) * free_objs;
+  SSM_ATOMIC(ssm_u64) free_objs;
 
   /* 0=   empty */
   /* 1>=   partial */

@@ -7,7 +7,7 @@ struct ssm_object *ssm_slab_allocate_obj(struct ssm_slab_metadata *slab) {
     goto fail;
   }
 
-  void *mem = ssm_freelist_pop(slab->free_objs);
+  void *mem = ssm_freelist_pop(&slab->free_objs);
   if (ssm_unlikely(!mem)) {
     goto fail;
   }

@@ -29,6 +29,7 @@ typedef int8_t ssm_i8;
 
 /* atomics */
 #define SSM_ATOMIC(x) _Atomic(x)
+#define SSM_ATOMIC_INIT(obj, x) atomic_init(obj, x)
 #define SSM_ATOMIC_RELAXED memory_order_relaxed
 #define SSM_ATOMIC_RELEASE memory_order_release
 #define SSM_ATOMIC_ACQUIRE memory_order_acquire
