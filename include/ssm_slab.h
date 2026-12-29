@@ -19,10 +19,14 @@
       (slab)->type##_prev->type##_next = (slab)->type##_next;                  \
   } while (0)
 
-#define SSM_SLAB_ADD_TO_LLIST(slab, type)                                      \
+#define SSM_SLAB_ADD_TO_LLIST(slab_cache, slab, type)                          \
   do {                                                                         \
-    (slab)->type##_next = (slab)->cache->type;                                 \
-    (slab)->cache->type = (slab);                                              \
+    (slab)->type##_next = (slab_cache)->type;                                  \
+    (slab)->type##_prev = SSM_NULL;                                            \
+    if ((slab_cache)->type != SSM_NULL) {                                      \
+      (slab_cache)->type->type##_prev = (slab);                                \
+    }                                                                          \
+    (slab_cache)->type = (slab);                                               \
   } while (0)
 
 struct ssm_slab_metadata {

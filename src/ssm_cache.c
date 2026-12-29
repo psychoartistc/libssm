@@ -2,6 +2,7 @@
 #include <ssm_freelist.h>
 #include <ssm_object.h>
 #include <ssm_types.h>
+#include <stdio.h>
 
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate) {
@@ -35,15 +36,19 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   if (ssm_unlikely(!cache))
     return -SSM_EINVAL;
 
+  printf("hi\n");
   if (cache->partial_count != 0) {
     slab = cache->partial;
-    cache->partial = slab->partial_next;
-    // cache->partial_count--;
+    printf("using partial slab 0x%p\n", slab);
+    // cache->partial = slab->partial_next;
+    //  cache->partial_count--;
   } else if (cache->empty_count != 0) {
     slab = cache->empty;
-    cache->empty = slab->empty_next;
+    printf("using empty slab 0x%p\n", slab);
+    // cache->empty = slab->empty_next;
     // cache->empty_count--;
   } else {
+    printf("using new slab\n");
     slab = ssm_cache_new_slab(cache);
 
     /* no mem */
@@ -54,6 +59,8 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   struct ssm_object *obj = ssm_slab_allocate_obj(slab);
   if (!obj)
     return -SSM_EINVAL;
+
+  printf("allocated at 0x%p\n", obj);
 
   *out = (void *)((ssm_u64)obj + sizeof(struct ssm_object));
   return 0;
@@ -68,12 +75,11 @@ int ssm_cache_deallocate(void *ptr) {
   struct ssm_object *mdata =
       (struct ssm_object *)((ssm_u64)ptr - sizeof(struct ssm_object));
 
-  if (ssm_unlikely(!ptr || !mdata)) {
+  if (ssm_unlikely(!ptr || !mdata))
     return -SSM_EINVAL;
-  }
-  if (mdata->magic != SSM_OBJECT_MAGIC) {
+
+  if (mdata->magic != SSM_OBJECT_MAGIC)
     return -SSM_EINVAL;
-  }
 
   if (mdata->state == SSM_OBJECT_FREE)
     return -SSM_DOUBLE_FREE;
@@ -89,22 +95,35 @@ int ssm_cache_deallocate(void *ptr) {
     return -SSM_EINVAL;
   }
 
+  struct ssm_cache *cache = slab->cache;
   ssm_freelist_push(&slab->free_objs, mdata);
 
   /* transist to empty*/
   if (slab->obj_refcount == 1) {
     /* delete from other linked lists */
-    SSM_SLAB_REMOVE_FROM_LLIST(slab, full);
-    SSM_SLAB_REMOVE_FROM_LLIST(slab, partial);
-    SSM_SLAB_ADD_TO_LLIST(slab, empty);
+    /* edge case where one slab fits only one object */
+    if (ssm_cache_slab_fits(slab->cache) == 1) {
+      slab->cache->full_count--;
+
+      SSM_SLAB_REMOVE_FROM_LLIST(slab, full);
+    } else {
+      /* case where a slab fits more than 1 object */
+      slab->cache->partial_count--;
+      SSM_SLAB_REMOVE_FROM_LLIST(slab, partial);
+    }
+    SSM_SLAB_ADD_TO_LLIST(cache, slab, empty);
 
     slab->state = SSM_SLAB_EMPTY;
   }
   /* transist to partial if we are full (our taken objects are all we can
      fit)*/
   else if (slab->obj_refcount == ssm_cache_slab_fits(slab->cache)) {
+    slab->cache->full_count--;
     SSM_SLAB_REMOVE_FROM_LLIST(slab, full);
-    SSM_SLAB_ADD_TO_LLIST(slab, partial);
+
+    slab->cache->partial_count++;
+    SSM_SLAB_ADD_TO_LLIST(cache, slab, partial);
+
     slab->state = SSM_SLAB_PARTIAL;
   }
 
@@ -132,11 +151,10 @@ struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
   SSM_DOUBLY_LINKS_INIT(slab, empty);
   SSM_DOUBLY_LINKS_INIT(slab, partial);
 
-  SSM_SLAB_ADD_TO_LLIST(slab, empty);
-
+  SSM_SLAB_ADD_TO_LLIST(cache, slab, empty);
   cache->empty_count++;
 
-  void *slab_mem = (void *)(slab + sizeof(struct ssm_slab_metadata));
+  void *slab_mem = (void *)((ssm_u64)slab + sizeof(struct ssm_slab_metadata));
   ssm_u64 slot_size = sizeof(struct ssm_object) + cache->object_size;
 
   for (ssm_u64 i = 0; i < ssm_cache_slab_fits(cache); i++) {

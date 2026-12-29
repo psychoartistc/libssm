@@ -37,8 +37,6 @@ int main() {
     r = ssm_cache_allocate(&cache1, &mem);
     if (r < 0)
       die("kmalloc-64 allocate failure\n");
-
-    printf("%d kmalloc-64\n", i);
   }
 
   for (int i = 0; i < 10; i++) {
