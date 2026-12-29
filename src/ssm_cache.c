@@ -59,22 +59,6 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   return 0;
 }
 
-#define SSM_SLAB_REMOVE_FROM_LLIST(slab, type)                                 \
-  do {                                                                         \
-    if ((slab) == (slab)->cache->type)                                         \
-      (slab)->cache->type = (slab)->type##_next;                               \
-    if ((slab)->type##_next != SSM_NULL)                                       \
-      (slab)->type##_next->type##_prev = (slab)->type##_prev;                  \
-    if ((slab)->type##_prev != SSM_NULL)                                       \
-      (slab)->type##_prev->type##_next = (slab)->type##_next;                  \
-  } while (0)
-
-#define SSM_SLAB_ADD_TO_LLIST(slab, type)                                      \
-  do {                                                                         \
-    (slab)->type##_next = (slab)->cache->type;                                 \
-    (slab)->cache->type = (slab);                                              \
-  } while (0)
-
 int ssm_cache_deallocate(void *ptr) {
   if (ssm_unlikely((ssm_u64)ptr < sizeof(struct ssm_object))) {
 
