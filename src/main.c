@@ -1,11 +1,12 @@
 #include <ssm_cache.h>
-#include <ssm_freelist.h>
-#include <ssm_platform.h>
+#include <ssm_object.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-void *slab_alloc(struct ssm_cache *cache) {
+void *ssm_slab_allocate(struct ssm_cache *cache) {
+  /* the slab allocator needs a backend to allocate it's slabs */
+  /* in os architecture this is the VMA allocator or the page allocator */
   return malloc(cache->slab_size + sizeof(struct ssm_slab_metadata));
 }
 
@@ -18,38 +19,72 @@ static void die(const char *f, ...) {
   exit(-1);
 }
 
-int main() {
-  struct ssm_cache cache1, cache2, cache3;
+static const ssm_u64 cache_sizes[7] = {32, 64, 128, 256, 512, 1028, 2048};
+static struct ssm_cache caches[7];
+
+static int size_to_cache_idx(ssm_u64 size) {
+  /* binary search for the cache we need for a size */
+  int left = 0;
+  int right = 6;
+
+  while (left <= right) {
+    int mid = left + (right - left) / 2;
+
+    if (size <= cache_sizes[mid]) {
+      right = mid - 1;
+    } else {
+      left = mid + 1;
+    }
+  }
+
+  /* -1 if no big of a cache is found */
+  return left < 7 ? left : -1;
+}
+
+void *kmalloc(ssm_u64 size) {
+  int idx = size_to_cache_idx(size);
+  if (idx == -1)
+    die("here you would fallback to another allocator, it would be malloc in "
+        "this case");
+
+  void *mem;
+  int r = ssm_cache_allocate(&caches[idx], &mem);
+  if (r < 0)
+    return SSM_NULL;
+
+  return mem;
+}
+
+void kfree(void *ptr) {
   int r;
 
-  r = ssm_cache_init(&cache1, "kmalloc-64", 64, 4096, slab_alloc);
+  /* this function finds the cache by itself */
+  r = ssm_cache_deallocate(ptr);
   if (r < 0)
-    die("kmalloc-64\n");
-  r = ssm_cache_init(&cache2, "kmalloc-2048", 2048, 5012, slab_alloc);
-  if (r < 0)
-    die("kmalloc-2048\n");
-  r = ssm_cache_init(&cache3, "kmalloc-4096", 4096, 8300, slab_alloc);
-  if (r < 0)
-    die("kmalloc-4096\n");
+    goto fail;
 
-  for (int i = 0; i < 1000; i++) {
-    void *mem;
-    r = ssm_cache_allocate(&cache1, &mem);
+fail:
+  die("attempted to free a bad pointer, error: %d", r);
+}
+
+int main() {
+  int r;
+
+  for (int i = 0; i < 7; i++) {
+    r = ssm_cache_init(&caches[i], "kmalloc", cache_sizes[i], 4096,
+                       ssm_slab_allocate);
     if (r < 0)
-      die("kmalloc-64 allocate failure: %d\n", r);
-
-    printf("%d: empty count: %zu, partial count: %zu, full count: %zu\n", i,
-           cache1.empty_count, cache1.partial_count, cache1.full_count);
+      die("failed to initialize cache %d (size %zu): %d", i, cache_sizes[i], r);
   }
 
-  for (int i = 0; i < 10; i++) {
-    void *mem;
-    r = ssm_cache_allocate(&cache1, &mem);
-    if (r < 0)
-      die("kmalloc-64 allocate failure: %d\n", r);
+  void *a = kmalloc(69);
+  printf("allocated 69 bytes at 0x%p\n", a);
 
-    printf("%d: empty count: %zu, partial count: %zu, full count: %zu\n", i,
-           cache1.empty_count, cache1.partial_count, cache1.full_count);
-  }
+  void *b = kmalloc(128);
+  printf("allocated 128 bytes at 0x%p\n", b);
+
+  /* should crash! see die() in kmalloc() */
+  kmalloc(5196);
+
   return 0;
 }

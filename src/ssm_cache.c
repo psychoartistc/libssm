@@ -2,7 +2,6 @@
 #include <ssm_freelist.h>
 #include <ssm_object.h>
 #include <ssm_types.h>
-#include <stdio.h>
 
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate) {
