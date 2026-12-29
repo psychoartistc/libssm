@@ -11,9 +11,8 @@
 
 struct ssm_object {
   ssm_u64 magic;
-  ssm_u64 size;
-
   struct ssm_slab_metadata *slab;
+
   /* SSM_OBJECT_*** */
   ssm_u8 state;
 };

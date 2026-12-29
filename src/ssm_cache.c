@@ -29,11 +29,11 @@ int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
   return 0;
 }
 
-void *ssm_cache_allocate(struct ssm_cache *cache) {
+int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   struct ssm_slab_metadata *slab;
 
   if (ssm_unlikely(!cache))
-    goto fail;
+    return -SSM_EINVAL;
 
   if (cache->partial_count != 0) {
     slab = cache->partial;
@@ -48,19 +48,20 @@ void *ssm_cache_allocate(struct ssm_cache *cache) {
 
     /* no mem */
     if (!slab)
-      goto fail;
+      return -SSM_ENOMEM;
   }
 
   struct ssm_object *obj = ssm_slab_allocate_obj(slab);
   if (!obj)
-    goto fail;
+    return -SSM_EINVAL;
 
-  return (obj + sizeof(struct ssm_object));
-fail:
-  return SSM_NULL;
+  *out = (obj + sizeof(struct ssm_object));
+  return 0;
 }
 
-void ssm_cache_deallocate(void *ptr);
+int ssm_cache_deallocate(void *ptr) {
+  struct ssm_slab_metadata *mdata = ptr - sizeof(struct ssm_slab_metadata);
+}
 
 struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
   if (ssm_unlikely(!cache))
@@ -70,11 +71,31 @@ struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
   if (!slab)
     goto fail;
 
-  void *slab_mem = (void *)(slab + sizeof(struct ssm_slab_metadata));
-  for (ssm_u64 i = 0; i < ssm_cache_slab_fits(cache); i++) {
+  slab->cache = cache;
+  slab->obj_refcount = 0;
+  slab->empty_next = 0;
+  slab->state = SSM_SLAB_EMPTY;
 
-    void *ptr = slab_mem + (i * sizeof(struct ssm_object));
+  SSM_DOUBLY_LINKS_INIT(slab, full);
+  SSM_DOUBLY_LINKS_INIT(slab, empty);
+  SSM_DOUBLY_LINKS_INIT(slab, partial);
+
+  slab->empty_next = cache->empty;
+  cache->empty = slab;
+
+  cache->empty_count++;
+
+  void *slab_mem = (void *)(slab + sizeof(struct ssm_slab_metadata));
+  ssm_u64 slot_size = sizeof(struct ssm_object) + cache->object_size;
+
+  for (ssm_u64 i = 0; i < ssm_cache_slab_fits(cache); i++) {
+    struct ssm_object *ptr = slab_mem + (i * slot_size);
+
+    ssm_freelist_push(slab->free_objs, ptr);
   }
+
+  return slab;
+
 fail:
   return SSM_NULL;
 }

@@ -31,9 +31,9 @@ struct ssm_object;
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate);
 
-void *ssm_cache_allocate(struct ssm_cache *cache);
+int ssm_cache_allocate(struct ssm_cache *cache, void **out);
 
-void ssm_cache_deallocate(void *ptr);
+int ssm_cache_deallocate(void *ptr);
 
 struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache);
 

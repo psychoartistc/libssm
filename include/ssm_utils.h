@@ -7,6 +7,10 @@
   struct type *s##_next;                                                       \
   struct type *s##_prev
 
+#define SSM_DOUBLY_LINKS_INIT(s, prefix)                                       \
+  s->prefix##_next = NULL;                                                     \
+  s->prefix##_prev = NULL
+
 static inline ssm_u64 ssm_div_ceil64(ssm_u64 a, ssm_u64 b) {
   return (a + b - 1) / b;
 }
