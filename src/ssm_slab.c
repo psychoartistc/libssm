@@ -10,8 +10,13 @@ struct ssm_object *ssm_slab_allocate_obj(struct ssm_slab_metadata *slab) {
   if (ssm_unlikely(!mem))
     goto fail;
 
-  return (struct ssm_object *)mem;
+  struct ssm_object *obj = mem;
 
+  obj->state = SSM_OBJECT_IN_USE;
+  obj->slab = slab;
+  obj->magic = SSM_OBJECT_MAGIC;
+
+  return obj;
 fail:
   return SSM_NULL;
 }

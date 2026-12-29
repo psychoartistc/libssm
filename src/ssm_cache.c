@@ -60,7 +60,16 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
 }
 
 int ssm_cache_deallocate(void *ptr) {
-  struct ssm_slab_metadata *mdata = ptr - sizeof(struct ssm_slab_metadata);
+  if (ssm_unlikely(ptr < sizeof(struct ssm_object)))
+    return -SSM_EINVAL;
+
+  struct ssm_object *mdata = ptr - sizeof(struct ssm_object);
+  if (mdata->magic != SSM_OBJECT_MAGIC)
+    return -SSM_EINVAL;
+  if (mdata->state == SSM_OBJECT_FREE)
+    return -SSM_DOUBLE_FREE;
+
+  mdata->mdata->state = SSM_OBJECT_FREE;
 }
 
 struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
