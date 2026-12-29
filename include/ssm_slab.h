@@ -7,8 +7,10 @@
 #define SSM_SLAB_EMPTY 0
 #define SSM_SLAB_PARTIAL 1
 #define SSM_SLAB_FULL 2
+#define SSM_SLAB_MAGIC 0x8BADF00D
 
 struct ssm_slab_metadata {
+  ssm_u64 magic;
   struct ssm_cache *cache;
 
   SSM_DOUBLY_LINKS(empty, ssm_slab_metadata);
