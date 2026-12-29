@@ -2,7 +2,6 @@
 #include <ssm_freelist.h>
 #include <ssm_object.h>
 #include <ssm_types.h>
-#include <stdio.h>
 
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate) {
@@ -60,9 +59,25 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   return 0;
 }
 
+#define SSM_SLAB_REMOVE_FROM_LLIST(slab, type)                                 \
+  do {                                                                         \
+    if ((slab) == (slab)->cache->type)                                         \
+      (slab)->cache->type = (slab)->type##_next;                               \
+    if ((slab)->type##_next != SSM_NULL)                                       \
+      (slab)->type##_next->type##_prev = (slab)->type##_prev;                  \
+    if ((slab)->type##_prev != SSM_NULL)                                       \
+      (slab)->type##_prev->type##_next = (slab)->type##_next;                  \
+  } while (0)
+
+#define SSM_SLAB_ADD_TO_LLIST(slab, type)                                      \
+  do {                                                                         \
+    (slab)->type##_next = (slab)->cache->type;                                 \
+    (slab)->cache->type = (slab);                                              \
+  } while (0)
+
 int ssm_cache_deallocate(void *ptr) {
   if (ssm_unlikely((ssm_u64)ptr < sizeof(struct ssm_object))) {
-    printf("overflow\n");
+
     return -SSM_EINVAL;
   }
 
@@ -70,11 +85,9 @@ int ssm_cache_deallocate(void *ptr) {
       (struct ssm_object *)((ssm_u64)ptr - sizeof(struct ssm_object));
 
   if (ssm_unlikely(!ptr || !mdata)) {
-    printf("!ptr || !mdata\n");
     return -SSM_EINVAL;
   }
   if (mdata->magic != SSM_OBJECT_MAGIC) {
-    printf("bad magic\n");
     return -SSM_EINVAL;
   }
 
@@ -84,20 +97,34 @@ int ssm_cache_deallocate(void *ptr) {
   mdata->state = SSM_OBJECT_FREE;
 
   if (ssm_unlikely(!mdata->slab)) {
-    printf("bad slab\n");
     return -SSM_EINVAL;
   }
 
   struct ssm_slab_metadata *slab = mdata->slab;
   if (slab->magic != SSM_SLAB_MAGIC) {
-    printf("bad slab magic\n");
     return -SSM_EINVAL;
   }
 
   ssm_freelist_push(&slab->free_objs, mdata);
-  slab->obj_refcount--;
 
-  /* we were full and now we are... empty?? */
+  /* transist to empty*/
+  if (slab->obj_refcount == 1) {
+    /* delete from other linked lists */
+    SSM_SLAB_REMOVE_FROM_LLIST(slab, full);
+    SSM_SLAB_REMOVE_FROM_LLIST(slab, partial);
+    SSM_SLAB_ADD_TO_LLIST(slab, empty);
+
+    slab->state = SSM_SLAB_EMPTY;
+  }
+  /* transist to partial if we are full (our taken objects are all we can
+     fit)*/
+  else if (slab->obj_refcount == ssm_cache_slab_fits(slab->cache)) {
+    SSM_SLAB_REMOVE_FROM_LLIST(slab, full);
+    SSM_SLAB_ADD_TO_LLIST(slab, partial);
+    slab->state = SSM_SLAB_PARTIAL;
+  }
+
+  slab->obj_refcount--;
 
   return 0;
 }
@@ -121,8 +148,7 @@ struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
   SSM_DOUBLY_LINKS_INIT(slab, empty);
   SSM_DOUBLY_LINKS_INIT(slab, partial);
 
-  slab->empty_next = cache->empty;
-  cache->empty = slab;
+  SSM_SLAB_ADD_TO_LLIST(slab, empty);
 
   cache->empty_count++;
 
