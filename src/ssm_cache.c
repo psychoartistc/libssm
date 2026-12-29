@@ -60,10 +60,12 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
 }
 
 int ssm_cache_deallocate(void *ptr) {
-  if (ssm_unlikely(ptr < sizeof(struct ssm_object)))
+  if (ssm_unlikely((ssm_u64)ptr < sizeof(struct ssm_object)))
     return -SSM_EINVAL;
 
-  struct ssm_object *mdata = ptr - sizeof(struct ssm_object);
+  struct ssm_object *mdata =
+      (struct ssm_object *)((ssm_u64)ptr - sizeof(struct ssm_object));
+
   if (ssm_unlikely(!ptr || !mdata))
     return -SSM_EINVAL;
   if (mdata->magic != SSM_OBJECT_MAGIC)
@@ -75,8 +77,15 @@ int ssm_cache_deallocate(void *ptr) {
 
   if (ssm_unlikely(!mdata->slab))
     return -SSM_EINVAL;
-  if (mdata->slab->magic != SSM_SLAB_MAGIC)
+
+  struct ssm_slab_metadata *slab = mdata->slab;
+  if (slab->magic != SSM_SLAB_MAGIC)
     return -SSM_EINVAL;
+
+  ssm_freelist_push(slab->free_objs, mdata);
+  slab->obj_refcount--;
+
+  return 0;
 }
 
 struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {

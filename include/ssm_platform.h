@@ -25,7 +25,7 @@ typedef int32_t ssm_i32;
 typedef int16_t ssm_i16;
 typedef int8_t ssm_i8;
 
-#define SSM_NULL NULL;
+#define SSM_NULL NULL
 
 /* atomics */
 #define SSM_ATOMIC(x) _Atomic(x)
