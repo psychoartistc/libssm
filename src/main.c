@@ -32,18 +32,5 @@ int main() {
   if (r < 0)
     die("kmalloc-4096\n");
 
-  for (int i = 0; i < 1000; i++) {
-    void *mem;
-    r = ssm_cache_allocate(&cache1, &mem);
-    if (r < 0)
-      die("kmalloc-64 allocate failure\n");
-  }
-
-  for (int i = 0; i < 10; i++) {
-    void *mem;
-    r = ssm_cache_allocate(&cache1, &mem);
-    if (r < 0)
-      die("kmalloc-64 allocate failure\n");
-  }
   return 0;
 }

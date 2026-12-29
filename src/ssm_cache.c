@@ -2,7 +2,6 @@
 #include <ssm_freelist.h>
 #include <ssm_object.h>
 #include <ssm_types.h>
-#include <stdio.h>
 
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate) {
@@ -36,19 +35,11 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   if (ssm_unlikely(!cache))
     return -SSM_EINVAL;
 
-  printf("hi\n");
   if (cache->partial_count != 0) {
     slab = cache->partial;
-    printf("using partial slab 0x%p\n", slab);
-    // cache->partial = slab->partial_next;
-    //  cache->partial_count--;
   } else if (cache->empty_count != 0) {
     slab = cache->empty;
-    printf("using empty slab 0x%p\n", slab);
-    // cache->empty = slab->empty_next;
-    // cache->empty_count--;
   } else {
-    printf("using new slab\n");
     slab = ssm_cache_new_slab(cache);
 
     /* no mem */
@@ -59,8 +50,6 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   struct ssm_object *obj = ssm_slab_allocate_obj(slab);
   if (!obj)
     return -SSM_EINVAL;
-
-  printf("allocated at 0x%p\n", obj);
 
   *out = (void *)((ssm_u64)obj + sizeof(struct ssm_object));
   return 0;
