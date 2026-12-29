@@ -23,7 +23,8 @@ static inline ssm_u64 ssm_cache_slab_fits(struct ssm_cache *cache) {
 }
 
 static inline ssm_u64 ssm_slab_free_objs(struct ssm_slab_metadata *slab) {
-  return ssm_cache_slab_fits(slab->cache) - slab->obj_refcount;
+  return ssm_cache_slab_fits(slab->cache) -
+         SSM_ATOMIC_LOAD(&slab->obj_refcount, SSM_ATOMIC_SEQ_CST);
 }
 
 #endif

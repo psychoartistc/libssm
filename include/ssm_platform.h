@@ -40,4 +40,10 @@ typedef int8_t ssm_i8;
 #define SSM_ATOMIC_CAS(obj, old, desired, order1, order2)                      \
   atomic_compare_exchange_weak_explicit(obj, old, desired, order1, order2)
 
+#define SSM_ATOMIC_FETCH_ADD(obj, int, order)                                  \
+  atomic_fetch_add_explicit(obj, int, order)
+
+#define SSM_ATOMIC_FETCH_SUB(obj, int, order)                                  \
+  atomic_fetch_sub_explicit(obj, int, order)
+
 #endif

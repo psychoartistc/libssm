@@ -32,5 +32,24 @@ int main() {
   if (r < 0)
     die("kmalloc-4096\n");
 
+  for (int i = 0; i < 1000; i++) {
+    void *mem;
+    r = ssm_cache_allocate(&cache1, &mem);
+    if (r < 0)
+      die("kmalloc-64 allocate failure: %d\n", r);
+
+    printf("%d: empty count: %zu, partial count: %zu, full count: %zu\n", i,
+           cache1.empty_count, cache1.partial_count, cache1.full_count);
+  }
+
+  for (int i = 0; i < 10; i++) {
+    void *mem;
+    r = ssm_cache_allocate(&cache1, &mem);
+    if (r < 0)
+      die("kmalloc-64 allocate failure: %d\n", r);
+
+    printf("%d: empty count: %zu, partial count: %zu, full count: %zu\n", i,
+           cache1.empty_count, cache1.partial_count, cache1.full_count);
+  }
   return 0;
 }

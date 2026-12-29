@@ -41,7 +41,7 @@ struct ssm_slab_metadata {
 
   /* 0=   empty */
   /* 1>=   partial */
-  ssm_u64 obj_refcount;
+  SSM_ATOMIC(ssm_u64) obj_refcount;
 
   // SSM_SLAB_***
   ssm_u8 state;

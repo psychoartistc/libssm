@@ -3,9 +3,8 @@
 #include <ssm_slab.h>
 
 struct ssm_object *ssm_slab_allocate_obj(struct ssm_slab_metadata *slab) {
-  if (ssm_unlikely(!slab || ssm_slab_free_objs(slab) == 0)) {
+  if (ssm_unlikely(!slab || ssm_slab_free_objs(slab) == 0))
     goto fail;
-  }
 
   struct ssm_cache *cache = slab->cache;
 
@@ -18,9 +17,11 @@ struct ssm_object *ssm_slab_allocate_obj(struct ssm_slab_metadata *slab) {
   obj->state = SSM_OBJECT_IN_USE;
   obj->slab = slab;
   obj->magic = SSM_OBJECT_MAGIC;
-  slab->obj_refcount++;
 
-  if (slab->obj_refcount == 1) {
+  ssm_u64 refcount =
+      SSM_ATOMIC_FETCH_ADD(&slab->obj_refcount, 1, SSM_ATOMIC_RELAXED);
+
+  if (refcount == 1) {
     SSM_SLAB_REMOVE_FROM_LLIST(slab, empty);
     slab->cache->empty_count--;
 
@@ -35,7 +36,7 @@ struct ssm_object *ssm_slab_allocate_obj(struct ssm_slab_metadata *slab) {
       SSM_SLAB_ADD_TO_LLIST(cache, slab, partial);
       slab->cache->partial_count++;
     }
-  } else if (slab->obj_refcount == ssm_cache_slab_fits(slab->cache)) {
+  } else if (refcount == ssm_cache_slab_fits(slab->cache) - 1) {
     SSM_SLAB_REMOVE_FROM_LLIST(slab, partial);
     slab->cache->partial_count--;
 

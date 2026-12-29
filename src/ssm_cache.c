@@ -2,6 +2,7 @@
 #include <ssm_freelist.h>
 #include <ssm_object.h>
 #include <ssm_types.h>
+#include <stdio.h>
 
 int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
                    ssm_u64 slab_size, ssm_cache_allocate_slab_t on_allocate) {
@@ -48,8 +49,10 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   }
 
   struct ssm_object *obj = ssm_slab_allocate_obj(slab);
-  if (!obj)
+  if (!obj) {
+    printf("hi\n");
     return -SSM_EINVAL;
+  }
 
   *out = (void *)((ssm_u64)obj + sizeof(struct ssm_object));
   return 0;
@@ -87,8 +90,10 @@ int ssm_cache_deallocate(void *ptr) {
   struct ssm_cache *cache = slab->cache;
   ssm_freelist_push(&slab->free_objs, mdata);
 
+  ssm_u64 refcount =
+      SSM_ATOMIC_FETCH_SUB(&slab->obj_refcount, 1, SSM_ATOMIC_ACQ_REL);
   /* transist to empty*/
-  if (slab->obj_refcount == 1) {
+  if (refcount == 0) {
     /* delete from other linked lists */
     /* edge case where one slab fits only one object */
     if (ssm_cache_slab_fits(slab->cache) == 1) {
@@ -101,12 +106,13 @@ int ssm_cache_deallocate(void *ptr) {
       SSM_SLAB_REMOVE_FROM_LLIST(slab, partial);
     }
     SSM_SLAB_ADD_TO_LLIST(cache, slab, empty);
+    slab->cache->empty_count++;
 
     slab->state = SSM_SLAB_EMPTY;
   }
   /* transist to partial if we are full (our taken objects are all we can
-     fit)*/
-  else if (slab->obj_refcount == ssm_cache_slab_fits(slab->cache)) {
+     fit in this slab)*/
+  else if (refcount == (ssm_cache_slab_fits(slab->cache) - 1)) {
     slab->cache->full_count--;
     SSM_SLAB_REMOVE_FROM_LLIST(slab, full);
 
@@ -115,8 +121,6 @@ int ssm_cache_deallocate(void *ptr) {
 
     slab->state = SSM_SLAB_PARTIAL;
   }
-
-  slab->obj_refcount--;
 
   return 0;
 }
@@ -131,7 +135,7 @@ struct ssm_slab_metadata *ssm_cache_new_slab(struct ssm_cache *cache) {
 
   slab->magic = SSM_SLAB_MAGIC;
   slab->cache = cache;
-  slab->obj_refcount = 0;
+  SSM_ATOMIC_INIT(&slab->obj_refcount, 0);
   slab->empty_next = 0;
   slab->state = SSM_SLAB_EMPTY;
   SSM_ATOMIC_INIT(&slab->free_objs, 0);
