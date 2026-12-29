@@ -24,6 +24,8 @@ struct ssm_cache {
   ssm_u64 slab_size;
 
   ssm_cache_allocate_slab_t on_allocate;
+
+  SSM_SPINLOCK_TYPE spinlock;
 };
 
 struct ssm_object;

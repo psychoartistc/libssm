@@ -12,6 +12,34 @@
 
 #define ssm_unreachable() (__builtin_unreachable())
 
+/* your types */
+
+/* !!!!!!!!!! REMOVE THIS IF YOU HAVE YOUR OWN CLASS AND DON'T NEED A BUILTIN
+ * SPINLOCK !!!!!!!!!! */
+#if defined(__x86_64__) || defined(__i386__)
+#include <immintrin.h>
+#define CPU_PAUSE() _mm_pause()
+#elif defined(__aarch64__)
+#define CPU_PAUSE() __asm__ __volatile__("yield" ::: "memory")
+#else
+#define CPU_PAUSE() ((void)0)
+#endif
+
+#define SSM_SPINLOCK_TYPE atomic_bool
+
+#define SSM_SPINLOCK_INIT(ptr) atomic_init(ptr, false)
+
+#define SSM_SPINLOCK_LOCK(ptr)                                                 \
+  for (;;) {                                                                   \
+    if (!atomic_exchange_explicit(ptr, true, memory_order_acquire))            \
+      break;                                                                   \
+    while (atomic_load_explicit(ptr, memory_order_relaxed))                    \
+      CPU_PAUSE();                                                             \
+  }
+
+#define SSM_SPINLOCK_UNLOCK(ptr)                                               \
+  atomic_store_explicit(ptr, false, memory_order_release)
+
 /* #define likely(x) (x) if you use a different compiler */
 
 /* integer types, change if you dont use cstdint */

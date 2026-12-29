@@ -27,6 +27,8 @@ int ssm_cache_init(struct ssm_cache *cache, const char *name, ssm_u64 obj_size,
 
   cache->on_allocate = on_allocate;
 
+  SSM_SPINLOCK_INIT(&cache->spinlock);
+
   return 0;
 }
 
@@ -35,6 +37,8 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
 
   if (ssm_unlikely(!cache))
     return -SSM_EINVAL;
+
+  SSM_SPINLOCK_LOCK(&cache->spinlock);
 
   if (cache->partial_count != 0) {
     slab = cache->partial;
@@ -49,10 +53,10 @@ int ssm_cache_allocate(struct ssm_cache *cache, void **out) {
   }
 
   struct ssm_object *obj = ssm_slab_allocate_obj(slab);
-  if (!obj) {
-    printf("hi\n");
+  if (!obj)
     return -SSM_EINVAL;
-  }
+
+  SSM_SPINLOCK_UNLOCK(&cache->spinlock);
 
   *out = (void *)((ssm_u64)obj + sizeof(struct ssm_object));
   return 0;
@@ -78,20 +82,20 @@ int ssm_cache_deallocate(void *ptr) {
 
   mdata->state = SSM_OBJECT_FREE;
 
-  if (ssm_unlikely(!mdata->slab)) {
+  if (ssm_unlikely(!mdata->slab))
     return -SSM_EINVAL;
-  }
 
   struct ssm_slab_metadata *slab = mdata->slab;
-  if (slab->magic != SSM_SLAB_MAGIC) {
+  if (slab->magic != SSM_SLAB_MAGIC)
     return -SSM_EINVAL;
-  }
 
   struct ssm_cache *cache = slab->cache;
   ssm_freelist_push(&slab->free_objs, mdata);
 
   ssm_u64 refcount =
       SSM_ATOMIC_FETCH_SUB(&slab->obj_refcount, 1, SSM_ATOMIC_ACQ_REL);
+
+  SSM_SPINLOCK_LOCK(&cache->spinlock);
   /* transist to empty*/
   if (refcount == 0) {
     /* delete from other linked lists */
@@ -121,6 +125,7 @@ int ssm_cache_deallocate(void *ptr) {
 
     slab->state = SSM_SLAB_PARTIAL;
   }
+  SSM_SPINLOCK_UNLOCK(&cache->spinlock);
 
   return 0;
 }
