@@ -5,4 +5,6 @@
 #define SSM_ENOMEM 2
 #define SSM_DOUBLE_FREE 3
 
+#define SSM_MAGAZINE_CAPACITY 32
+
 #endif

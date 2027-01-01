@@ -6,6 +6,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* for core counting */
+#define _GNU_SOURCE
+#include <sched.h>
+#include <unistd.h>
+
+/* SMP (multicore) optimizations, magazines, depots, etc */
+/* comment this line if you dont have the functions implemented at the end of
+ * the file! */
+#define SSM_SMP_OPTIMIZATIONS
+
 /* compiler gnostic stuff */
 #define ssm_likely(x) __builtin_expect(!!(x), 1)
 #define ssm_unlikely(x) __builtin_expect(!!(x), 0)
@@ -73,5 +83,20 @@ typedef int8_t ssm_i8;
 
 #define SSM_ATOMIC_FETCH_SUB(obj, int, order)                                  \
   atomic_fetch_sub_explicit(obj, int, order)
+
+#ifdef SSM_SMP_OPTIMIZATIONS
+/* SMP stuff */
+#define SSM_MAX_CORES 256
+
+/* this function can be easily cached with static
+                              variables, please do so!*/
+ssm_u64 ssm_core_count() {
+  long count = sysconf(_SC_NPROCESSORS_ONLN);
+  return (count > 0) ? (int)count : 1;
+}
+
+/* this must return a number belonging to [0; ssm_core_count() ) */
+ssm_u64 ssm_current_core_idx() { return sched_getcpu(); }
+#endif
 
 #endif
